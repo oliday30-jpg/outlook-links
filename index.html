@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outlook Direct Link</title>
+<style>
+  :root {
+    --bg: #eef2f7;
+    --surface: #ffffff;
+    --fg: #1b2430;
+    --fg-muted: #5b6b80;
+    --accent: #2454a6;
+    --accent-fg: #ffffff;
+    --border: #d7dee8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #10151c;
+      --surface: #1a212b;
+      --fg: #e8ecf2;
+      --fg-muted: #94a3b8;
+      --accent: #5b8dd9;
+      --accent-fg: #0b1420;
+      --border: #2a3341;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  .card {
+    width: 100%;
+    max-width: 440px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .mark {
+    width: 44px; height: 44px; border-radius: 10px;
+    background: var(--accent);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .mark svg { width: 22px; height: 22px; }
+  .eyebrow {
+    font-size: 12px; font-weight: 700; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--fg-muted);
+  }
+  h1 { font-size: 22px; font-weight: 800; margin: 0; text-wrap: balance; }
+  p { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--fg-muted); }
+  .id-chip {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 11px; color: var(--fg-muted);
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; word-break: break-all; max-height: 4.6em; overflow-y: auto;
+  }
+  .btn {
+    appearance: none; border: none; border-radius: 10px; padding: 13px 18px;
+    font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn:active { opacity: 0.85; }
+  .btn-primary { background: var(--accent); color: var(--accent-fg); }
+  .btn-secondary { background: transparent; color: var(--fg); border: 1px solid var(--border); }
+  .fallback { border-top: 1px solid var(--border); padding-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .status { font-size: 12.5px; color: var(--fg-muted); min-height: 1.2em; }
+  .no-id { text-align: center; color: var(--fg-muted); font-size: 14px; }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+</head>
+<body>
+  <div class="card">
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="3" y="5" width="18" height="14" rx="2" stroke="white" stroke-width="1.8"/>
+        <path d="M3.5 6.5L12 13L20.5 6.5" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div id="content" hidden>
+      <div class="eyebrow">Lien Outlook</div>
+      <h1>Ouvrir cet email</h1>
+      <p>Ce lien ouvre le message directement dans l'application Outlook de bureau installée sur ton PC (pas Outlook Web).</p>
+      <div class="id-chip" id="idChip"></div>
+      <button class="btn btn-primary" id="openBtn">Ouvrir dans Outlook</button>
+      <div class="status" id="status"></div>
+      <div class="fallback">
+        <p>Si rien ne se passe au clic, copie le lien ci-dessous, ouvre <strong>Exécuter</strong> (touche Windows + R), colle-le, puis Entrée.</p>
+        <button class="btn btn-secondary" id="copyBtn">Copier le lien</button>
+      </div>
+    </div>
+
+    <div id="noId" class="no-id" hidden>
+      Aucun identifiant d'email fourni dans ce lien.
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var params = new URLSearchParams(location.search);
+      var entryId = (params.get("id") || "").trim();
+      var contentEl = document.getElementById("content");
+      var noIdEl = document.getElementById("noId");
+
+      if (!entryId) {
+        noIdEl.hidden = false;
+        return;
+      }
+      contentEl.hidden = false;
+
+      var targetUrl = "thermo-outlook:" + entryId;
+      document.getElementById("idChip").textContent = entryId;
+      var statusEl = document.getElementById("status");
+
+      document.getElementById("openBtn").addEventListener("click", function () {
+        statusEl.textContent = "Ouverture en cours…";
+        window.location.href = targetUrl;
+        setTimeout(function () {
+          statusEl.textContent = "Si Outlook ne s'est pas ouvert, utilise le bouton «Copier le lien» ci-dessous.";
+        }, 1800);
+      });
+
+      document.getElementById("copyBtn").addEventListener("click", function (e) {
+        var btn = e.currentTarget;
+        var original = btn.textContent;
+        function done(ok) {
+          btn.textContent = ok ? "Copié ✓" : "Échec de la copie";
+          setTimeout(function () { btn.textContent = original; }, 1600);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(targetUrl).then(function () { done(true); }, function () { done(false); });
+        } else {
+          done(false);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

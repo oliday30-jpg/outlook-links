@@ -103,7 +103,7 @@
     </div>
 
     <div id="noId" class="no-id" hidden>
-      Aucun identifiant d'email fourni dans ce lien.
+      Aucun identifiant d'email valide dans ce lien.
     </div>
   </div>
 
@@ -114,7 +114,8 @@
       var contentEl = document.getElementById("content");
       var noIdEl = document.getElementById("noId");
 
-      if (!entryId) {
+      // Outlook entry ids are hexadecimal only: never hand anything else over.
+      if (!/^[0-9a-f]+$/i.test(entryId)) {
         noIdEl.hidden = false;
         return;
       }
@@ -124,13 +125,21 @@
       document.getElementById("idChip").textContent = entryId;
       var statusEl = document.getElementById("status");
 
-      document.getElementById("openBtn").addEventListener("click", function () {
+      function openInOutlook() {
         statusEl.textContent = "Ouverture en cours…";
         window.location.href = targetUrl;
         setTimeout(function () {
-          statusEl.textContent = "Si Outlook ne s'est pas ouvert, utilise le bouton «Copier le lien» ci-dessous.";
+          statusEl.textContent = "Si Outlook ne s'est pas ouvert, clique sur «Ouvrir dans Outlook».";
         }, 1800);
-      });
+      }
+      document.getElementById("openBtn").addEventListener("click", openInOutlook);
+
+      // Open straight away when arriving from a link, but not on a reload or
+      // the Back button. The button stays as a fallback if the browser blocks it.
+      var nav = performance.getEntriesByType("navigation")[0];
+      if (!nav || nav.type === "navigate") {
+        openInOutlook();
+      }
 
       document.getElementById("copyBtn").addEventListener("click", function (e) {
         var btn = e.currentTarget;

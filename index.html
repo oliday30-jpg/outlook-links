@@ -139,6 +139,23 @@
       var nav = performance.getEntriesByType("navigation")[0];
       if (!nav || nav.type === "navigate") {
         openInOutlook();
+        // Then close this tab, so that tabs do not pile up. Exception: the same
+        // email opened again within 2 minutes means the first try probably
+        // failed, so the tab stays, with its button. Chrome only lets a page
+        // close its own tab when that tab has no earlier history.
+        if (!openedJustBefore(entryId)) {
+          setTimeout(function () { window.close(); }, 2500);
+        }
+      }
+
+      function openedJustBefore(id) {
+        try {
+          var last = JSON.parse(localStorage.getItem("lastOpened") || "{}");
+          localStorage.setItem("lastOpened", JSON.stringify({ id: id, at: Date.now() }));
+          return last.id === id && Date.now() - last.at < 120000;
+        } catch (e) {
+          return false;
+        }
       }
 
       document.getElementById("copyBtn").addEventListener("click", function (e) {

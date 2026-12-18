@@ -77,6 +77,9 @@
   .fallback { border-top: 1px solid var(--border); padding-top: 16px; display: flex; flex-direction: column; gap: 10px; }
   .status { font-size: 12.5px; color: var(--fg-muted); min-height: 1.2em; }
   .no-id { text-align: center; color: var(--fg-muted); font-size: 14px; }
+  .mail-info { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font-size: 14.5px; line-height: 1.5; }
+  .mail-info strong { display: block; color: var(--fg); }
+  .mail-info span { color: var(--fg-muted); font-size: 13px; word-break: break-all; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
 </head>
@@ -102,6 +105,15 @@
       </div>
     </div>
 
+    <div id="mobile" hidden>
+      <div class="eyebrow">Lien Outlook - iPad</div>
+      <h1>Retrouver cet email</h1>
+      <div class="mail-info"><strong id="mSubject"></strong><span id="mSender"></span></div>
+      <button class="btn btn-primary" id="copySubjectBtn">1. Copier l'objet</button>
+      <button class="btn btn-secondary" id="openAppBtn">2. Ouvrir Outlook</button>
+      <p>Dans Outlook, touchez la loupe, collez l'objet et choisissez le mail de cet expéditeur. Sur le PC Windows, ce même lien ouvre directement le mail.</p>
+    </div>
+
     <div id="noId" class="no-id" hidden>
       Aucun identifiant d'email valide dans ce lien.
     </div>
@@ -117,6 +129,13 @@
       // Outlook entry ids are hexadecimal only: never hand anything else over.
       if (!/^[0-9a-f]+$/i.test(entryId)) {
         noIdEl.hidden = false;
+        return;
+      }
+
+      // Off Windows (iPad, iPhone, Mac) the desktop id is useless: show the
+      // subject and sender carried after the '#', to search in the Outlook app.
+      if (!/Windows/i.test(navigator.userAgent)) {
+        showMobile();
         return;
       }
       contentEl.hidden = false;
@@ -155,6 +174,35 @@
           return last.id === id && Date.now() - last.at < 120000;
         } catch (e) {
           return false;
+        }
+      }
+
+      function showMobile() {
+        var hints = new URLSearchParams(location.hash.slice(1));
+        var subject = (hints.get("s") || "").trim();
+        // Reply/forward prefixes get in the way of the search.
+        var search = subject.replace(/^((re|tr|fw|fwd|aw|wg)\s*:\s*)+/i, "");
+        document.getElementById("mSubject").textContent = subject || "(objet inconnu)";
+        document.getElementById("mSender").textContent = hints.get("f") ? "De : " + hints.get("f") : "";
+        document.getElementById("mobile").hidden = false;
+        document.getElementById("copySubjectBtn").addEventListener("click", function (e) {
+          copyText(e.currentTarget, search);
+        });
+        document.getElementById("openAppBtn").addEventListener("click", function () {
+          window.location.href = "ms-outlook://";
+        });
+      }
+
+      function copyText(btn, text) {
+        var original = btn.textContent;
+        function done(ok) {
+          btn.textContent = ok ? "Copié ✓" : "Échec de la copie";
+          setTimeout(function () { btn.textContent = original; }, 1600);
+        }
+        if (text && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+        } else {
+          done(false);
         }
       }
 
